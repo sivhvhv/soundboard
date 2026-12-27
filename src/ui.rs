@@ -6,6 +6,7 @@ use crate::devices::{Dev, Devices, Snapshot, Status, hardware, is_cable};
 use crate::engine::{Engine, PadState, taper};
 use crate::keys::{Combo, Hotkeys, Target};
 use crate::theme::{self, *};
+use crate::tray::{Tray, TrayEvent};
 use eframe::egui::{
     self, Align, Align2, Button, Color32, ComboBox, Frame, Id, Layout, Margin, Panel, Rect, RichText, ScrollArea,
     Sense, Slider, Stroke, TextEdit, Ui, UiBuilder, pos2, vec2,
@@ -48,9 +49,12 @@ pub struct App {
     toast: Option<(String, Instant)>,
     mic_meter: f32,
     main_meter: f32,
-    /// Frames left before minimizing, when started with --minimized (the Windows startup shortcut).
-    /// The window is only shown after its first frame, which would undo an earlier minimize.
-    minimize_in: Option<u8>,
+    tray: Tray,
+    tray_events: Receiver<TrayEvent>,
+    quitting: bool,
+    /// Frames left before hiding, when started with --minimized (the Windows startup shortcut).
+    /// The window is only shown after its first frame, which would undo hiding it earlier.
+    hide_in: Option<u8>,
     grid: egui::TextureHandle,
 }
 
@@ -65,7 +69,16 @@ impl App {
         };
         let (events_tx, events) = channel();
         let jobs = start_loaders(engine.clone(), events_tx.clone(), cc.egui_ctx.clone());
+        let (tray_tx, tray_events) = channel();
+        let wake_tray = wake();
+        let tray = Tray::start(move |event| {
+            let _ = tray_tx.send(event);
+            wake_tray();
+        });
         let mut app = Self {
+            tray,
+            tray_events,
+            quitting: false,
             devices: Devices::start(engine.clone(), cfg.routing.clone(), wake()),
             keys: Hotkeys::start(engine.clone(), wake()),
             engine,
@@ -81,7 +94,7 @@ impl App {
             toast: None,
             mic_meter: 0.0,
             main_meter: 0.0,
-            minimize_in: std::env::args().any(|a| a == "--minimized").then_some(1),
+            hide_in: std::env::args().any(|a| a == "--minimized").then_some(1),
             grid: theme::grid(&cc.egui_ctx),
             cfg,
         };
@@ -185,6 +198,29 @@ impl App {
         self.apply();
     }
 
+    /// Closing the window hides it and leaves the sounds, keys and mic running. Quit is in the tray menu.
+    fn handle_tray(&mut self, ctx: &egui::Context) {
+        while let Ok(event) = self.tray_events.try_recv() {
+            match event {
+                TrayEvent::Open => {
+                    self.hide_in = None;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                TrayEvent::Quit => {
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting && self.tray.ready() {
+            self.keys.cancel();
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
+    }
+
     fn handle_events(&mut self) {
         while let Ok(event) = self.events.try_recv() {
             match event {
@@ -255,6 +291,7 @@ fn bring_in(id: u64, source: &Path) -> Result<(String, Clip), String> {
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.handle_events();
+        self.handle_tray(ctx);
         if let Some(since) = self.unsaved {
             if since.elapsed() > Duration::from_millis(600) {
                 self.save_now();
@@ -266,14 +303,19 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.save_now();
+        self.tray.remove();
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        if let Some(n) = self.minimize_in {
-            self.minimize_in = n.checked_sub(1);
+        if let Some(n) = self.hide_in {
+            self.hide_in = n.checked_sub(1);
             if n == 0 {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                // Right after sign-in the taskbar may not be up yet, so there is no icon to click.
+                ctx.send_viewport_cmd(match self.tray.ready() {
+                    true => egui::ViewportCommand::Visible(false),
+                    false => egui::ViewportCommand::Minimized(true),
+                });
             }
             ctx.request_repaint();
         }

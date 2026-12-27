@@ -1,4 +1,4 @@
-# Starts Soundboard, minimized, when you sign in to Windows. Run with -Remove to undo.
+# Starts Soundboard, hidden next to the clock, when you sign in to Windows. Run with -Remove to undo.
 param([switch]$Remove)
 $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Soundboard.lnk'
 if ($Remove) {

@@ -7,6 +7,7 @@ mod dsp;
 mod engine;
 mod keys;
 mod theme;
+mod tray;
 mod ui;
 
 use eframe::egui;
@@ -52,6 +53,9 @@ fn already_running() -> bool {
         let mutex = CreateMutexW(None, false, w!("Local\\SoundboardSingleInstance"));
         if mutex.is_err() || GetLastError() != ERROR_ALREADY_EXISTS {
             return false;
+        }
+        if tray::show_running_app() {
+            return true;
         }
         if let Ok(window) = FindWindowW(None, &HSTRING::from(TITLE)) {
             let _ = ShowWindow(window, SW_RESTORE);

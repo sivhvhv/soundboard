@@ -9,6 +9,8 @@ Build it with [Rust](https://rustup.rs): run `cargo build --release`, copy
 the one-time setup, which includes installing the free [VB-CABLE](https://vb-audio.com/Cable/).
 
 - **Your sounds and settings:** `%APPDATA%\Soundboard`
+- **Closing the window:** the app keeps running next to the clock. Click its icon to open it again, or
+  right-click it and choose **Quit**
 - **Start with Windows:** `tools\autostart.ps1` turns it on, `tools\autostart.ps1 -Remove` turns it off
 - **Test:** `cargo test --release` (add `-- --include-ignored` to use this PC's real audio devices)
 
