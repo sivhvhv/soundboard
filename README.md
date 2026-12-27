@@ -2,6 +2,8 @@
 
 A Windows soundboard with global hotkeys that mixes your microphone and sounds into Discord.
 
+![Soundboard window with example sounds, their keys, and the microphone and output settings](docs/screenshot.png)
+
 Build it with [Rust](https://rustup.rs): run `cargo build --release`, copy
 `target\release\soundboard.exe` to this folder and start it. Click **Set up Discord** in the app for
 the one-time setup, which includes installing the free [VB-CABLE](https://vb-audio.com/Cable/).
