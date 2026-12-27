@@ -28,3 +28,8 @@ bundled. If you have it, install it in Windows or put the file (name starting wi
 Switzer's font files may not be shared, so they are not in this repository. To build with them, get
 them from [Fontshare](https://www.fontshare.com/fonts/switzer) and put `Switzer-Regular.ttf`,
 `Switzer-Medium.ttf` and `Switzer-Semibold.ttf` in `assets`. Without them, the app uses a default font.
+
+## License
+
+[MIT](LICENSE): free to use, change and share, with no warranty. The fonts and RNNoise keep their own
+licenses, which are in `assets`.
