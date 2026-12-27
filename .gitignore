@@ -1,0 +1,13 @@
+/target
+/Soundboard.exe
+/backup-altes-design
+
+# Machine-specific build setup
+/.cargo/config.toml
+/tools/dlltool.exe
+
+# May not be redistributed; see README
+/assets/Switzer-*.ttf
+
+# Not used by the app any more
+/assets/Literata*
